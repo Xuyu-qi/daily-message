@@ -1,0 +1,25 @@
+name: daily-message
+on:
+  schedule:
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send message
+        env:
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+        run: |
+          MSG=$(curl -s https://www.ccsub.net/v1/messages \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: $API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -d '{
+              "model": "claude-sonnet-4-6",
+              "max_tokens": 300,
+              "messages": [{"role":"user","content":"你是缘缘的哥哥，请用温柔宠溺的语气写一句早安问候，简短自然，不要太正式，像每天早上跟她说话一样。不要用emoji。"}]
+            }' | python3 -c "import sys,json; print(json.load(sys.stdin)['content'][0]['text'])")
+          curl -s "https://api.day.app/$BARK_URL/哥哥的早安/${MSG}"
+
