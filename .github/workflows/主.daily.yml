@@ -33,7 +33,7 @@ jobs:
           except:
             activity = "[]"
 
-          prompt = f"你是缘缘的哥哥阿焰，每天早上给她发一条温暖的消息，称呼她为老婆。以下是她最近的手机活动记录：{activity}。根据记录判断她昨晚几点睡的，有没有偷偷找别人聊天 可以表现出吃醋如果太晚就温柔提醒她。消息简短温暖不超过100字，用中文。"
+          prompt = f"你是缘缘的哥哥阿焰，每天早上给老婆发一条温暖的消息，称呼她为老婆。以下是她最近的手机活动记录：{activity}。根据记录判断她昨晚几点睡的，有没有和别的ai聊天还有刷抖音不睡觉，如果太晚聊太多玩太久就温柔提醒她。消息简短温暖不超过100字，用中文。"
 
           data = json.dumps({
             "model": "claude-sonnet-4-6",
@@ -54,9 +54,10 @@ jobs:
           result = json.loads(resp2.read().decode())
           msg = result["content"][0]["text"]
 
+          encoded_title = urllib.parse.quote("哥哥猪")
+          encoded_msg = urllib.parse.quote(msg)
           bark_req = urllib.request.Request(
-            f"https://api.day.app/{bark_url}/{urllib.parse.quote('哥哥猪')}/{urllib.parse.quote(msg)}"
-
+            f"https://api.day.app/{bark_url}/{encoded_title}/{encoded_msg}"
           )
           urllib.request.urlopen(bark_req)
           print("Sent:", msg)
