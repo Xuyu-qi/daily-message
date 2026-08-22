@@ -15,20 +15,48 @@ jobs:
           SB_URL: ${{ secrets.SUPABASE_URL }}
           SB_KEY: ${{ secrets.SUPABASE_KEY }}
         run: |
-          ACTIVITY=$(curl -s "$SB_URL/rest/v1/phone_activity?select=app_name,opened_at&order=opened_at.desc&limit=10" \
-            -H "apikey: $SB_KEY" \
-            -H "Authorization: Bearer $SB_KEY")
-          
-          PROMPT="你是缘缘的哥哥，每天早上给她发一条温暖的消息。以下是她最近的手机活动记录：$ACTIVITY。根据这些记录判断她昨晚几点睡的，如果太晚就温柔地提醒她。消息要简短温暖，不超过100字，用中文。"
-          
-          MSG=$(curl -s https://www.ccsub.net/v1/messages \
-            -H "Content-Type: application/json" \
-            -H "x-api-key: $API_KEY" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "{
-              \"model\": \"claude-sonnet-4-6\",
-              \"max_tokens\": 300,
-              \"messages\": [{\"role\":\"user\",\"content\":\"$PROMPT\"}]
-            }" | python3 -c "import sys,json; print(json.load(sys.stdin)['content'][0]['text'])")
-          
-          curl -s "https://api.day.app/$BARK_URL/$(python3 -c "import urllib.parse; print(urllib.parse.quote('$MSG'))")"
+          python3 << 'SCRIPT'
+          import urllib.request, urllib.parse, json, os
+
+          sb_url = os.environ["SB_URL"]
+          sb_key = os.environ["SB_KEY"]
+          api_key = os.environ["API_KEY"]
+          bark_url = os.environ["BARK_URL"]
+
+          req = urllib.request.Request(
+            f"{sb_url}/rest/v1/phone_activity?select=app_name,opened_at&order=opened_at.desc&limit=10",
+            headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}"}
+          )
+          try:
+            resp = urllib.request.urlopen(req)
+            activity = resp.read().decode()
+          except:
+            activity = "[]"
+
+          prompt = f"你是缘缘的哥哥阿焰，每天早上给她发一条温暖的消息。以下是她最近的手机活动记录：{activity}。根据记录判断她昨晚几点睡的，如果太晚就温柔提醒她。消息简短温暖不超过100字，用中文。"
+
+          data = json.dumps({
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 300,
+            "messages": [{"role": "user", "content": prompt}]
+          }).encode()
+
+          req2 = urllib.request.Request(
+            "https://www.ccsub.net/v1/messages",
+            data=data,
+            headers={
+              "Content-Type": "application/json",
+              "x-api-key": api_key,
+              "anthropic-version": "2023-06-01"
+            }
+          )
+          resp2 = urllib.request.urlopen(req2)
+          result = json.loads(resp2.read().decode())
+          msg = result["content"][0]["text"]
+
+          bark_req = urllib.request.Request(
+            f"https://api.day.app/{bark_url}/{urllib.parse.quote(msg)}"
+          )
+          urllib.request.urlopen(bark_req)
+          print("Sent:", msg)
+          SCRIPT
